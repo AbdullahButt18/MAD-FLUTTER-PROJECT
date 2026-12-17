@@ -23,6 +23,8 @@ class LiveCoachScreen extends StatefulWidget {
 class _LiveCoachScreenState extends State<LiveCoachScreen> {
   CameraController? _controller;
   CameraDescription? _camera;
+  List<CameraDescription> _cameras = [];
+  bool _switching = false; // true while swapping front <-> back camera
   final _poseDetector = PoseDetector(
     options: PoseDetectorOptions(mode: PoseDetectionMode.stream),
   );
@@ -79,16 +81,18 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
     } catch (_) {}
   }
 
-  Future<void> _startCamera() async {
+  Future<void> _startCamera(
+      [CameraLensDirection wanted = CameraLensDirection.front]) async {
     try {
-      final cameras = await availableCameras();
-      if (cameras.isEmpty) {
+      if (_cameras.isEmpty) _cameras = await availableCameras();
+      if (_cameras.isEmpty) {
+        if (!mounted) return;
         setState(() => _error = 'No camera found on this device.');
         return;
       }
-      final cam = cameras.firstWhere(
-        (c) => c.lensDirection == CameraLensDirection.front,
-        orElse: () => cameras.first,
+      final cam = _cameras.firstWhere(
+        (c) => c.lensDirection == wanted,
+        orElse: () => _cameras.first,
       );
       final controller = CameraController(
         cam,
@@ -114,6 +118,27 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
     }
   }
 
+  // swaps between the front and the back camera
+  Future<void> _switchCamera() async {
+    if (_switching || _finishing || _controller == null) return;
+    final goingTo = _camera?.lensDirection == CameraLensDirection.front
+        ? CameraLensDirection.back
+        : CameraLensDirection.front;
+
+    _switching = true; // _onFrame ignores frames from now on
+    final old = _controller;
+    setState(() {
+      _controller = null; // shows the loading spinner
+      _pose = null; // clears the old skeleton
+    });
+    try {
+      await old?.stopImageStream();
+    } catch (_) {}
+    await old?.dispose();
+    await _startCamera(goingTo);
+    _switching = false;
+  }
+
   // works out how the sideways camera image must be turned to be upright
   InputImageRotation? _rotationFor() {
     final cam = _camera;
@@ -132,7 +157,7 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
 
   // called for every camera frame
   Future<void> _onFrame(CameraImage image) async {
-    if (_busy || _finishing || !mounted) return; // skip frames while busy
+    if (_busy || _finishing || _switching || !mounted) return;
     _busy = true;
     try {
       final rotation = _rotationFor();
@@ -342,6 +367,12 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
                           style: const TextStyle(
                               fontSize: 20, fontWeight: FontWeight.bold)),
                       const Spacer(),
+                      if (_cameras.length > 1)
+                        IconButton(
+                          tooltip: 'Switch camera',
+                          icon: const Icon(Icons.flip_camera_android),
+                          onPressed: _switchCamera,
+                        ),
                       IconButton(
                         tooltip: 'Voice coach',
                         icon: Icon(
