@@ -101,63 +101,93 @@ class _ProgressTabState extends State<ProgressTab> {
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: Colors.white12),
       ),
-      child: BarChart(
-        BarChartData(
-          maxY: maxY,
-          alignment: BarChartAlignment.spaceAround,
-          gridData: const FlGridData(show: false),
-          borderData: FlBorderData(show: false),
-          barTouchData: BarTouchData(enabled: false),
-          titlesData: FlTitlesData(
-            leftTitles:
-                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            rightTitles:
-                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            topTitles:
-                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 28,
-                getTitlesWidget: (value, meta) {
-                  final i = value.toInt();
-                  final isToday = i == todayIndex;
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      _letters[days[i].$1.weekday - 1],
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isToday ? AppColors.lime : Colors.white54,
-                        fontWeight:
-                            isToday ? FontWeight.bold : FontWeight.normal,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final plotHeight = box.maxHeight - 28; // 28 = space for the letters
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: BarChart(
+                  BarChartData(
+                    maxY: maxY,
+                    alignment: BarChartAlignment.spaceAround,
+                    gridData: const FlGridData(show: false),
+                    borderData: FlBorderData(show: false),
+                    barTouchData: BarTouchData(enabled: false),
+                    titlesData: FlTitlesData(
+                      leftTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false)),
+                      rightTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false)),
+                      topTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false)),
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 28,
+                          getTitlesWidget: (value, meta) {
+                            final i = value.toInt();
+                            final isToday = i == todayIndex;
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                _letters[days[i].$1.weekday - 1],
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: isToday
+                                      ? AppColors.lime
+                                      : Colors.white54,
+                                  fontWeight: isToday
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ),
                     ),
-                  );
-                },
+                    barGroups: [
+                      for (var i = 0; i < days.length; i++)
+                        BarChartGroupData(
+                          x: i,
+                          barRods: [
+                            BarChartRodData(
+                              toY: days[i].$2.toDouble(),
+                              width: 18,
+                              color: i == todayIndex
+                                  ? AppColors.lime
+                                  : AppColors.teal,
+                              borderRadius: BorderRadius.circular(6),
+                              backDrawRodData: BackgroundBarChartRodData(
+                                show: true,
+                                toY: maxY,
+                                color: Colors.white10,
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
-          barGroups: [
-            for (var i = 0; i < days.length; i++)
-              BarChartGroupData(
-                x: i,
-                barRods: [
-                  BarChartRodData(
-                    toY: days[i].$2.toDouble(),
-                    width: 18,
-                    color: i == todayIndex ? AppColors.lime : AppColors.teal,
-                    borderRadius: BorderRadius.circular(6),
-                    backDrawRodData: BackgroundBarChartRodData(
-                      show: true,
-                      toY: maxY,
-                      color: Colors.white10,
+              // rep numbers above the bars (nothing for days with 0 reps)
+              for (var i = 0; i < days.length; i++)
+                if (days[i].$2 > 0)
+                  Positioned(
+                    left: (i + 0.5) * box.maxWidth / days.length - 22,
+                    width: 44,
+                    bottom: 28 + plotHeight * (days[i].$2 / maxY) + 4,
+                    child: Text(
+                      '${days[i].$2}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.bold),
                     ),
                   ),
-                ],
-              ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
   }

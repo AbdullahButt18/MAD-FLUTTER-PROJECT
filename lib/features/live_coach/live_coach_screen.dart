@@ -394,8 +394,7 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
             bottom: 140,
             child: Center(child: _statusChip()),
           ),
-
-          // bottom panel
+           // bottom panel
           Positioned(
             left: 20,
             right: 20,
@@ -413,11 +412,11 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
                 child: Row(
                   children: [
                     Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Text('${_counter.reps}',
                             style: const TextStyle(
-                                fontSize: 44,
+                                fontSize: 40,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.lime,
                                 height: 1)),
@@ -425,20 +424,29 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
                             style: TextStyle(color: Colors.white60)),
                       ],
                     ),
-                    const SizedBox(width: 22),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(_counter.metricValue,
-                            style: const TextStyle(
-                                fontSize: 24, fontWeight: FontWeight.bold)),
-                        Text(_counter.metricLabel,
-                            style: const TextStyle(color: Colors.white60)),
-                      ],
+                    const SizedBox(width: 16),
+                    // takes the free space and shrinks its text if needed,
+                    // so the row can never overflow (even at 100+ reps)
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Text(_counter.metricValue,
+                                style: const TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.bold)),
+                            Text(_counter.metricLabel,
+                                style: const TextStyle(color: Colors.white60)),
+                          ],
+                        ),
+                      ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 10),
                     SizedBox(
-                      width: 120,
+                      width: 104,
                       child: ElevatedButton(
                         onPressed: _finish,
                         child: const Text('Finish'),

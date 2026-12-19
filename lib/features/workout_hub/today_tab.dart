@@ -19,7 +19,7 @@ class _TodayTabState extends State<TodayTab> {
   static const _weeklyGoal = 5;
 
   Set<int> _doneDays = {};
-  int _weekSessions = 0;
+  int _daysTrained = 0; // different days trained this week (max 7)
 
   @override
   void initState() {
@@ -34,24 +34,22 @@ class _TodayTabState extends State<TodayTab> {
     super.dispose();
   }
 
-  // counts the sessions done since Monday of this week
+  // counts the different days trained since Monday of this week
   Future<void> _load() async {
     final all = await SessionStore.all();
     final now = DateTime.now();
     final monday = DateTime(now.year, now.month, now.day)
         .subtract(Duration(days: now.weekday - 1));
     final done = <int>{};
-    var count = 0;
     for (final s in all) {
       if (!s.date.isBefore(monday)) {
-        count++;
         done.add(s.date.weekday - 1);
       }
     }
     if (!mounted) return;
     setState(() {
       _doneDays = done;
-      _weekSessions = count;
+      _daysTrained = done.length;
     });
   }
 
@@ -60,6 +58,15 @@ class _TodayTabState extends State<TodayTab> {
     if (h < 12) return 'Good morning';
     if (h < 17) return 'Good afternoon';
     return 'Good evening';
+  }
+
+  // text under the day circles: how many days are left to reach the goal
+  String get _goalText {
+    final left = _weeklyGoal - _daysTrained;
+    if (left <= 0) return 'Weekly goal reached';
+    return left == 1
+        ? '1 day left to hit your goal'
+        : '$left days left to hit your goal';
   }
 
   Widget _dayDot(int i, int today) {
@@ -96,7 +103,7 @@ class _TodayTabState extends State<TodayTab> {
   Widget build(BuildContext context) {
     final today = DateTime.now().weekday - 1;
     final firstName = widget.name.trim().split(' ').first;
-    final ringValue = (_weekSessions / _weeklyGoal).clamp(0.0, 1.0).toDouble();
+    final ringValue = (_daysTrained / _weeklyGoal).clamp(0.0, 1.0).toDouble();
 
     return SafeArea(
       child: ListView(
@@ -130,10 +137,10 @@ class _TodayTabState extends State<TodayTab> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('$_weekSessions/$_weeklyGoal',
+                  Text('$_daysTrained/$_weeklyGoal',
                       style: const TextStyle(
                           fontSize: 40, fontWeight: FontWeight.w800)),
-                  const Text('sessions this week',
+                  const Text('days trained this week',
                       style: TextStyle(color: Colors.white54, fontSize: 12)),
                 ],
               ),
@@ -144,14 +151,18 @@ class _TodayTabState extends State<TodayTab> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [for (var i = 0; i < 7; i++) _dayDot(i, today)],
           ),
-          if (_weekSessions >= _weeklyGoal) ...[
-            const SizedBox(height: 16),
-            const Center(
-              child: Text('Weekly goal reached',
-                  style: TextStyle(
-                      color: AppColors.lime, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 16),
+          Center(
+            child: Text(
+              _goalText,
+              style: TextStyle(
+                color: _daysTrained >= _weeklyGoal
+                    ? AppColors.lime
+                    : Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
             ),
-          ],
+          ),
           const SizedBox(height: 30),
           ElevatedButton.icon(
             onPressed: () => Navigator.push(

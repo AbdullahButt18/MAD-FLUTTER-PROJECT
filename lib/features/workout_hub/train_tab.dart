@@ -3,6 +3,35 @@ import '../../core/theme/app_theme.dart';
 import 'exercise.dart';
 import 'get_ready_screen.dart';
 
+// draws a dashed rounded border
+class _DashedBorderPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+  _DashedBorderPainter({required this.color, required this.radius});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+          Offset.zero & size, Radius.circular(radius)));
+    for (final metric in path.computeMetrics()) {
+      double distance = 0;
+      while (distance < metric.length) {
+        canvas.drawPath(metric.extractPath(distance, distance + 6), paint);
+        distance += 11; // 6 drawn + 5 gap
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter old) =>
+      old.color != color || old.radius != radius;
+}
+
 class TrainTab extends StatelessWidget {
   const TrainTab({super.key});
 
@@ -57,6 +86,34 @@ class TrainTab extends StatelessWidget {
     );
   }
 
+  // just a visual card, it is not clickable
+  Widget _comingSoon() {
+    return CustomPaint(
+      painter: _DashedBorderPainter(
+        color: Colors.white.withValues(alpha: 0.22),
+        radius: 22,
+      ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
+        child: const Column(
+          children: [
+            Icon(Icons.auto_awesome, color: AppColors.lime, size: 28),
+            SizedBox(height: 12),
+            Text('More movements coming soon',
+                style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white70)),
+            SizedBox(height: 4),
+            Text('Planks, Lunges & Burpees in progress',
+                style: TextStyle(color: Colors.white38, fontSize: 13)),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -71,6 +128,8 @@ class TrainTab extends StatelessWidget {
               style: TextStyle(color: Colors.white60)),
           const SizedBox(height: 26),
           for (var i = 0; i < exercises.length; i++) _tile(context, i),
+          const SizedBox(height: 4),
+          _comingSoon(),
         ],
       ),
     );
