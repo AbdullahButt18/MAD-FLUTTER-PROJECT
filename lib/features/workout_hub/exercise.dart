@@ -43,8 +43,8 @@ const exercises = <Exercise>[
     level: 'Intermediate',
     icon: Icons.fitness_center,
     phoneSetup:
-        'Lean the phone against something on the floor, about 2 metres to '
-        'your side. Your head to your feet must be visible.',
+        'Place the phone on the floor, lying sideways (landscape), about 2 '
+        'metres to your side. Your head to your feet must be visible.',
     checks: [
       'Elbows bend to about 90° at the bottom',
       'Hips stay in line with shoulders',

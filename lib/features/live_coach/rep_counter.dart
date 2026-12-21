@@ -9,6 +9,10 @@ abstract class RepCounter {
   bool lastRepGood = false;
   bool ready = false; // true once a steady starting position has been seen
 
+  /// goes up by one each time the coach wants to SPEAK a live tip
+  /// (e.g. "Go lower"), so the screen knows when to say it out loud
+  int cueId = 0;
+
   /// the live number shown next to the rep count (e.g. "95°")
   String get metricValue;
   String get metricLabel;

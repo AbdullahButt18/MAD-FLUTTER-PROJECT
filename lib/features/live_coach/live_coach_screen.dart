@@ -29,9 +29,12 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
     options: PoseDetectorOptions(mode: PoseDetectionMode.stream),
   );
   late final RepCounter _counter = _makeCounter();
+  final _smoother = PoseSmoother(); // steadies the drawn skeleton
+  int _lastCueId = 0; // last live tip that was spoken
   final _tts = FlutterTts();
 
-  Pose? _pose;
+  Pose? _pose; // the cleaned-up skeleton that is drawn
+  bool _personSeen = false; // the model found a person in this frame
   Size? _imageSize;
   InputImageRotation? _rotation;
   bool _busy = false; // true while one frame is being analysed
@@ -62,7 +65,13 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
   @override
   void initState() {
     super.initState();
-    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    // push-ups: phone lies sideways (landscape) so the whole body fits;
+    // squats and jumping jacks: phone stands upright (portrait)
+    SystemChrome.setPreferredOrientations(
+      widget.exercise.id == 'pushup'
+          ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
+          : [DeviceOrientation.portraitUp],
+    );
     _setupVoice();
     _startCamera();
   }
@@ -130,6 +139,8 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
     setState(() {
       _controller = null; // shows the loading spinner
       _pose = null; // clears the old skeleton
+      _personSeen = false;
+      _smoother.reset();
     });
     try {
       await old?.stopImageStream();
@@ -157,7 +168,7 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
 
   // called for every camera frame
   Future<void> _onFrame(CameraImage image) async {
-    if (_busy || _finishing || _switching || !mounted) return;
+    if (_busy || _finishing || _switching || !mounted) return; // skip frames while busy
     _busy = true;
     try {
       final rotation = _rotationFor();
@@ -199,10 +210,21 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
         }
 
         if (_counter.reps > repsBefore) _onRepDone();
+
+        // a live tip such as "Go lower" or "Keep your body straight"
+        if (_counter.cueId != _lastCueId) {
+          _lastCueId = _counter.cueId;
+          if (_counter.reps == repsBefore) _speak(_counter.feedback);
+        }
       }
 
+      // the counters used the raw pose; the screen draws a cleaned-up one
+      final shown = pose == null ? null : _smoother.smooth(pose);
+      if (pose == null) _smoother.reset();
+
       setState(() {
-        _pose = pose;
+        _pose = shown;
+        _personSeen = pose != null;
         _imageSize = Size(image.width.toDouble(), image.height.toDouble());
         _rotation = rotation;
       });
@@ -222,6 +244,8 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
     if (_finishing) return;
     _finishing = true;
     _tts.stop();
+    // the summary screen is designed for portrait
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     final seconds = _readyAt == null
         ? 0
         : DateTime.now().difference(_readyAt!).inSeconds;
@@ -241,7 +265,7 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
 
   @override
   void dispose() {
-    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     _tts.stop();
     _poseDetector.close();
     _controller?.dispose();
@@ -266,12 +290,15 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
       );
     }
     final size = c.value.previewSize!;
+    final landscape =
+        MediaQuery.of(context).orientation == Orientation.landscape;
     return SizedBox.expand(
       child: FittedBox(
         fit: BoxFit.cover,
         child: SizedBox(
-          width: size.height,
-          height: size.width,
+          // the preview size is reported sideways, so swap it in portrait
+          width: landscape ? size.width : size.height,
+          height: landscape ? size.height : size.width,
           child: Stack(
             children: [
               CameraPreview(c),
@@ -297,7 +324,7 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
   Widget _statusChip() {
     final String text;
     final Color dot;
-    if (_pose == null) {
+    if (!_personSeen) {
       text = 'Looking for you...';
       dot = Colors.white54;
     } else {
@@ -332,6 +359,10 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final landscape = media.orientation == Orientation.landscape;
+    // in landscape the chip and the panel stay narrow, in the middle
+    final sideGap = landscape ? media.size.width * 0.22 : 20.0;
     return Scaffold(
       body: Stack(
         children: [
@@ -389,16 +420,17 @@ class _LiveCoachScreenState extends State<LiveCoachScreen> {
 
           // status chip
           Positioned(
-            left: 20,
-            right: 20,
-            bottom: 140,
+            left: sideGap,
+            right: sideGap,
+            bottom: landscape ? 124 : 140,
             child: Center(child: _statusChip()),
           ),
-           // bottom panel
+
+          // bottom panel
           Positioned(
-            left: 20,
-            right: 20,
-            bottom: 28,
+            left: sideGap,
+            right: sideGap,
+            bottom: landscape ? 12 : 28,
             child: SafeArea(
               top: false,
               child: Container(

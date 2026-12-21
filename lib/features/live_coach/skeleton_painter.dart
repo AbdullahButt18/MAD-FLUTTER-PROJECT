@@ -83,3 +83,50 @@ class SkeletonPainter extends CustomPainter {
   @override
   bool shouldRepaint(SkeletonPainter old) => old.pose != pose;
 }
+
+/// Cleans up the pose before it is DRAWN (the rep counters still get the
+/// raw pose, so counting is not affected).
+///  - hides joints the model is not sure about,
+///  - hides the whole skeleton if too few joints are sure (no "mixed up" lines),
+///  - smooths every joint so it does not jiggle.
+class PoseSmoother {
+  static const _minShown = 0.65; // joint must be at least this sure
+  static const _minJoints = 4; // fewer sure joints = draw nothing
+  static const _smoothing = 0.5; // 0 = frozen, 1 = no smoothing
+  static const _jump = 120.0; // bigger move than this (px) = snap, not glide
+
+  final Map<PoseLandmarkType, Offset> _last = {};
+
+  void reset() => _last.clear();
+
+  Pose? smooth(Pose pose) {
+    final kept = <PoseLandmarkType, PoseLandmark>{};
+    for (final t in SkeletonPainter.tracked) {
+      final l = pose.landmarks[t];
+      if (l == null || l.likelihood < _minShown) {
+        _last.remove(t);
+        continue;
+      }
+      var x = l.x;
+      var y = l.y;
+      final old = _last[t];
+      if (old != null && (Offset(x, y) - old).distance < _jump) {
+        x = old.dx + (x - old.dx) * _smoothing;
+        y = old.dy + (y - old.dy) * _smoothing;
+      }
+      _last[t] = Offset(x, y);
+      kept[t] = PoseLandmark(
+        type: t,
+        x: x,
+        y: y,
+        z: l.z,
+        likelihood: l.likelihood,
+      );
+    }
+    if (kept.length < _minJoints) {
+      _last.clear();
+      return null;
+    }
+    return Pose(landmarks: kept);
+  }
+}
